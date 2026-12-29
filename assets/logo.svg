@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 32" width="184" height="32" role="img" aria-label="Haidar Hub">
+  <rect x="2" y="5.5" width="4.6" height="21" rx="2.3" fill="currentColor"/>
+  <rect x="19" y="5.5" width="4.6" height="21" rx="2.3" fill="currentColor"/>
+  <path d="M12.8 9.2 19.6 16 12.8 22.8 6 16Z" fill="var(--hh-mark-accent, #0969da)"/>
+  <text x="34" y="22.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="-.2" fill="currentColor">Haidar Hub</text>
+</svg>
