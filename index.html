@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src blob: data:; frame-src blob:; connect-src https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Haidar Hub</title>
+<meta name="description" content="A browser-only GitHub toolbox: browse, edit, upload, extract and manage repository files with a personal access token.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Haidar Hub">
+<meta property="og:description" content="A GitHub toolbox that runs entirely in your browser: browse, edit, upload, unzip, branch and track issues with a personal access token.">
+<meta property="og:image" content="og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Haidar Hub">
+<meta name="twitter:description" content="A GitHub toolbox that runs entirely in your browser.">
+<meta name="twitter:image" content="og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css?v=370">
+</head>
+<body>
+
+<header class="AppHeader">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="#" id="brandLink" aria-label="Haidar Hub home">
+      <svg class="logo-mark" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="5.2" y="5.5" width="4.6" height="21" rx="2.3" fill="currentColor"/>
+        <rect x="22.2" y="5.5" width="4.6" height="21" rx="2.3" fill="currentColor"/>
+        <path d="M16 9.2 22.8 16 16 22.8 9.2 16Z" fill="var(--accent-fg)"/>
+      </svg>
+      <span class="brand-word">Haidar Hub</span>
+    </a>
+    <div class="AppHeader-actions">
+      <span class="counter" id="rateBadge" hidden></span>
+      <button class="btn btn-sm palette-trigger" id="paletteBtn" title="Command palette (Ctrl or Cmd + K)">
+        <span>Commands</span><kbd id="paletteKey">⌘K</kbd>
+      </button>
+      <button class="btn btn-sm" id="themeBtn" title="Switch theme" aria-label="Switch theme">
+        <span id="themeLabel">System</span>
+      </button>
+      <div class="user-chip" id="userChip" hidden>
+        <img id="avatar" alt="" width="20" height="20">
+        <span class="mono" id="loginName"></span>
+        <button class="btn btn-sm" id="signOut">Sign out</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ Sign in ============ -->
+<main class="container-narrow" id="loginView">
+  <div class="signin-card">
+    <div class="signin-head">
+      <div class="signin-logo">
+        <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="5.2" y="5.5" width="4.6" height="21" rx="2.3" fill="currentColor"/>
+          <rect x="22.2" y="5.5" width="4.6" height="21" rx="2.3" fill="currentColor"/>
+          <path d="M16 9.2 22.8 16 16 22.8 9.2 16Z" fill="var(--accent-fg)"/>
+        </svg>
+        <span class="signin-word">Haidar Hub</span>
+      </div>
+      <h1>Sign in with a GitHub token</h1>
+      <p class="color-fg-muted">A GitHub toolbox that runs entirely in your browser. No server, no build step, no environment variables.</p>
+    </div>
+
+    <form id="loginForm" autocomplete="off">
+      <div class="token-help">
+        <p class="token-help-title">Create a token with these settings, or buttons will fail</p>
+        <a class="btn btn-block token-cta" id="createTokenLink" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token on GitHub ↗</a>
+        <p class="form-hint">Repository access: <strong>All repositories</strong>.</p>
+        <p class="form-hint">Repository permissions, all <strong>Read and write</strong>: Contents, Administration, Issues, Workflows. Account permissions: Starring.</p>
+        <p class="token-safety">This token can do everything those scopes allow. Use <strong>Sign out</strong> on a shared device, and revoke it on GitHub if it ever leaks.</p>
+      </div>
+
+      <div class="form-group">
+        <div class="form-group-header">
+          <label for="tokenInput">Personal access token</label>
+        </div>
+        <div class="input-group">
+          <input class="form-control mono" id="tokenInput" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ghp_… or github_pat_…">
+          <button class="btn" type="button" id="toggleToken">Show</button>
+        </div>
+        <p class="form-hint">Stored in this browser only and sent to nothing but <code>api.github.com</code>.</p>
+      </div>
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Sign in</button>
+      <p class="flash flash-error" id="loginErr" role="alert" hidden></p>
+    </form>
+
+    <ul class="signin-list text-small color-fg-muted">
+      <li>Browse, edit and search any repository</li>
+      <li>Upload files, folders or ZIP archives in a single commit</li>
+      <li>Rename, move, extract and delete without leaving the page</li>
+    </ul>
+  </div>
+</main>
+
+<!-- ============ App ============ -->
+<div id="appView" hidden>
+
+  <div id="banner" class="container-wide" hidden></div>
+
+  <!-- Repositories -->
+  <section class="container-wide" id="reposView">
+    <div class="page-head">
+      <h1>Repositories</h1>
+      <div class="page-head-actions">
+        <input class="form-control input-sm" id="repoFilter" type="search" placeholder="Find a repository…" aria-label="Filter repositories">
+        <button class="btn btn-primary" id="newRepoBtn">New repository</button>
+      </div>
+    </div>
+    <p class="color-fg-muted text-small" id="reposSummary"></p>
+
+    <div class="repo-list" id="repoList" aria-live="polite"></div>
+  </section>
+
+  <!-- Repository -->
+  <section id="repoView" hidden>
+    <div class="repo-head">
+      <div class="repo-head-inner">
+        <div class="repo-title">
+          <button class="btn btn-sm btn-invisible" id="backToRepos" title="All repositories">←</button>
+          <svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/></svg>
+          <span class="color-fg-muted" id="repoOwner"></span>
+          <span class="color-fg-muted">/</span>
+          <strong id="repoTitle">repository</strong>
+          <span class="Label" id="repoVis">Public</span>
+        </div>
+        <div class="repo-actions">
+          <button class="btn btn-sm" id="starBtn" aria-pressed="false" title="Star or unstar this repository">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>
+            <span id="starLabel">Star</span>
+            <span class="counter" id="starCount" hidden></span>
+          </button>
+          <button class="btn btn-sm" id="cloneBtn">Copy clone URL</button>
+          <button class="btn btn-sm" id="downloadRepoBtn" title="Download this branch as a ZIP">Download ZIP</button>
+          <button class="btn btn-sm" id="repoSettingsBtn" title="Rename or change visibility">Settings</button>
+          <a class="btn btn-sm" id="repoGithubLink" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+          <button class="btn btn-sm btn-danger" id="repoDeleteBtn">Delete</button>
+        </div>
+      </div>
+      <p class="repo-desc color-fg-muted text-small" id="repoDesc"></p>
+    </div>
+
+    <nav class="UnderlineNav" aria-label="Repository">
+      <button class="UnderlineNav-item is-selected" data-tab="code">Code</button>
+      <button class="UnderlineNav-item" data-tab="upload">Upload</button>
+      <button class="UnderlineNav-item" data-tab="issues">Issues</button>
+      <button class="UnderlineNav-item" data-tab="commits">Commits</button>
+      <button class="UnderlineNav-item" data-tab="search">Search</button>
+    </nav>
+
+    <div class="repo-body">
+      <div class="repo-toolbar">
+        <div class="dropdown" id="branchSwitcher">
+          <button class="btn btn-sm" id="branchBtn" aria-haspopup="true" aria-expanded="false">
+            <svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Z"/></svg>
+            <span id="branchName" class="mono">main</span>
+            <span class="caret">▾</span>
+          </button>
+          <div class="menu" id="branchMenu" hidden>
+            <div class="menu-title">Switch branches</div>
+            <div id="branchList"></div>
+            <div class="menu-divider"></div>
+            <button class="menu-item" id="newBranchBtn">Create branch…</button>
+          </div>
+        </div>
+        <div class="repo-stats text-small color-fg-muted" id="repoStats"></div>
+      </div>
+
+      <!-- Code tab -->
+      <section id="tab-code">
+        <div class="Box">
+          <div class="Box-header">
+            <div class="breadcrumbs" id="crumbs"></div>
+            <div class="Box-actions">
+              <input class="form-control input-sm" id="pathFilter" type="search" placeholder="Filter files…" aria-label="Filter files in this folder">
+              <div class="dropdown" id="addFileDropdown">
+                <button class="btn btn-primary btn-sm" id="addFileBtn" aria-haspopup="true" aria-expanded="false">Add file <span class="caret">▾</span></button>
+                <div class="menu menu-right" id="addFileMenu" hidden>
+                  <button class="menu-item" data-act="newfile">Create new file</button>
+                  <button class="menu-item" data-act="newfolder">Create new folder</button>
+                  <button class="menu-item" data-act="upload">Upload files</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="sel-bar" id="selBar" hidden>
+            <strong id="selCount"></strong>
+            <button class="btn btn-sm" data-bulk="zip">Download as ZIP</button>
+            <button class="btn btn-sm" data-bulk="move">Move</button>
+            <button class="btn btn-sm btn-danger" data-bulk="delete">Delete</button>
+          </div>
+          <label class="pick-all"><input type="checkbox" id="pickAll"> <span>Select all</span></label>
+          <div class="pick-all"><button class="btn btn-sm btn-danger" id="deleteAll">Delete all files</button></div>
+          <div id="fileTable" class="file-table" aria-live="polite"></div>
+        </div>
+        <div class="Box" id="readme" hidden><div class="Box-header"><h2 class="Box-title">README</h2></div><div class="Box-body" id="readmeBody"></div></div>
+      </section>
+
+      <!-- Upload tab -->
+      <section id="tab-upload" hidden>
+        <div class="Box">
+          <div class="Box-header"><h2 class="Box-title">Upload</h2></div>
+          <div class="Box-body upload-layout">
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop files, a folder or a ZIP">
+              <svg class="octicon dz-icon" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.75 1.75a.75.75 0 0 0-1.5 0V7h-2.5a.75.75 0 0 0 0 1.5h2.5v5.25a.75.75 0 0 0 1.5 0V8.5h2.5a.75.75 0 0 0 0-1.5h-2.5Z"/></svg>
+              <p class="dz-title">Drop files, a folder or a ZIP here</p>
+              <p class="text-small color-fg-muted">or</p>
+              <div class="dz-actions">
+                <button class="btn btn-sm" id="pickFiles">Choose files</button>
+                <button class="btn btn-sm" id="pickFolder">Choose folder</button>
+                <button class="btn btn-sm" id="pickZip">Choose ZIP</button>
+              </div>
+              <input id="filesInput" type="file" multiple hidden>
+              <input id="folderInput" type="file" webkitdirectory directory multiple hidden>
+              <input id="zipInput" type="file" accept=".zip" hidden>
+            </div>
+            <details class="upload-options">
+              <summary>Options (optional)</summary>
+              <div class="form-group">
+                <label for="uploadTarget">Target folder</label>
+                <input class="form-control mono" id="uploadTarget" placeholder="(repository root)">
+                <p class="form-hint">Leave empty to upload to the root. A path like <code>src/assets</code> puts the files there.</p>
+              </div>
+              <fieldset class="form-group">
+                <legend>If a file already exists</legend>
+                <label class="radio"><input type="radio" name="uploadMode" value="merge" checked> <span><strong>Merge</strong> — overwrite the files you upload, keep everything else</span></label>
+                <label class="radio"><input type="radio" name="uploadMode" value="replace"> <span><strong>Replace</strong> — delete every other file in the target folder first</span></label>
+              </fieldset>
+              <div class="form-group">
+                <label for="commitMsg">Commit message</label>
+                <input class="form-control" id="commitMsg" placeholder="Upload files">
+              </div>
+              <label class="check"><input type="checkbox" id="stripRoot" checked> <span>Drop the top-level folder name</span></label>
+            </details>
+          </div>
+        </div>
+
+        <div class="Box" id="stage" hidden>
+          <div class="Box-header">
+            <h2 class="Box-title" id="stageCount">0 files</h2>
+            <div class="Box-actions">
+              <button class="btn btn-sm" id="clearStage">Clear</button>
+              <button class="btn btn-primary btn-sm" id="doUpload">Retry upload</button>
+            </div>
+          </div>
+          <ul class="file-list" id="stageList"></ul>
+          <p class="Box-footer text-small color-fg-muted" id="stageSkipped" hidden></p>
+        </div>
+
+        <div class="Box" id="progress" hidden>
+          <div class="Box-body">
+            <div class="progress"><span id="progressBar" style="width:0%"></span></div>
+            <p class="text-small color-fg-muted mt-2" id="progressLabel"></p>
+            <ul class="progress-files" id="progressFiles"></ul>
+            <ol class="steps" id="progressSteps">
+              <li data-step="ref">Resolve branch</li>
+              <li data-step="blobs">Upload blobs</li>
+              <li data-step="tree">Build tree</li>
+              <li data-step="commit">Create commit</li>
+              <li data-step="push">Update branch</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="flash flash-success" id="uploadResult" hidden></div>
+      </section>
+
+      <!-- Issues tab -->
+      <section id="tab-issues" hidden>
+        <div class="Box" id="issueListBox">
+          <div class="Box-header">
+            <h2 class="Box-title">Issues</h2>
+            <div class="Box-actions">
+              <select class="form-select input-sm" id="issueState" aria-label="Filter issues">
+                <option value="open">Open</option>
+                <option value="closed">Closed</option>
+                <option value="all">All</option>
+              </select>
+              <button class="btn btn-sm" id="issuesReload">Refresh</button>
+              <button class="btn btn-primary btn-sm" id="newIssueBtn">New issue</button>
+            </div>
+          </div>
+          <div id="issueList" class="issue-list" aria-live="polite"></div>
+        </div>
+
+        <div class="Box" id="issueDetail" hidden>
+          <div class="Box-header">
+            <h2 class="Box-title" id="issueTitle">Issue</h2>
+            <div class="Box-actions">
+              <span class="Label" id="issueStateLabel">Open</span>
+              <button class="btn btn-sm" id="issueToggle">Close issue</button>
+              <a class="btn btn-sm" id="issueGithubLink" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+              <button class="btn btn-sm" id="issueBack">Back to list</button>
+            </div>
+          </div>
+          <div class="Box-body">
+            <p class="text-small color-fg-muted" id="issueMeta"></p>
+            <div class="issue-body" id="issueBody"></div>
+            <div class="comment-list" id="issueComments"></div>
+            <div class="form-group mt-2">
+              <label for="issueComment">Add a comment</label>
+              <textarea class="form-control" id="issueComment" rows="3" placeholder="Leave a comment…"></textarea>
+            </div>
+            <button class="btn btn-primary btn-sm" id="issueCommentBtn">Comment</button>
+            <p class="flash flash-error" id="issueErr" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Commits tab -->
+      <section id="tab-commits" hidden>
+        <div class="Box">
+          <div class="Box-header">
+            <h2 class="Box-title">Commit history</h2>
+            <div class="Box-actions"><button class="btn btn-sm" id="commitsReload">Refresh</button></div>
+          </div>
+          <div id="commitList" class="commit-list"></div>
+          <div class="Box-footer" id="commitMore" hidden><button class="btn btn-sm" id="loadMoreCommits">Load more</button></div>
+        </div>
+      </section>
+
+      <!-- Search tab -->
+      <section id="tab-search" hidden>
+        <div class="Box">
+          <div class="Box-header"><h2 class="Box-title">Search this repository</h2></div>
+          <div class="Box-body">
+            <form class="search-bar" id="searchForm">
+              <input class="form-control" id="searchInput" type="search" placeholder="Search code or file names…" aria-label="Search this repository">
+              <select class="form-select" id="searchMode" aria-label="Search mode">
+                <option value="code">In file contents</option>
+                <option value="name">In file names</option>
+              </select>
+              <button class="btn btn-primary" type="submit">Search</button>
+            </form>
+            <p class="text-small color-fg-muted mt-2" id="searchStatus"></p>
+            <div id="searchResults" class="search-results"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+
+<!-- ============ Dialogs ============ -->
+
+<dialog id="newRepoDialog" class="dialog">
+  <form method="dialog" id="newRepoForm" class="dialog-body">
+    <h2 class="dialog-title">Create a new repository</h2>
+    <div class="form-group">
+      <label for="nrName">Repository name</label>
+      <input class="form-control mono" id="nrName" required pattern="[A-Za-z0-9._\-]+" placeholder="my-project">
+      <p class="form-hint">Letters, numbers, hyphens, underscores and dots.</p>
+    </div>
+    <div class="form-group">
+      <label for="nrDesc">Description <span class="color-fg-muted">(optional)</span></label>
+      <input class="form-control" id="nrDesc">
+    </div>
+    <label class="radio"><input type="radio" name="nrVis" value="public" checked> <span>Public</span></label>
+    <label class="radio"><input type="radio" name="nrVis" value="private"> <span>Private</span></label>
+    <label class="check mt-2"><input type="checkbox" id="nrInit" checked> <span>Add a README file so the repository starts with a commit</span></label>
+    <p class="flash flash-error" id="nrErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" id="nrSubmit">Create repository</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="newFileDialog" class="dialog">
+  <form method="dialog" id="newFileForm" class="dialog-body">
+    <h2 class="dialog-title">Create new file</h2>
+    <div class="form-group">
+      <label for="nfPath">File path</label>
+      <input class="form-control mono" id="nfPath" required placeholder="src/app.js">
+      <p class="form-hint">Type a name with slashes to create folders at the same time.</p>
+    </div>
+    <p class="flash flash-error" id="nfErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" id="nfSubmit">Create file</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="newFolderDialog" class="dialog">
+  <form method="dialog" id="newFolderForm" class="dialog-body">
+    <h2 class="dialog-title">Create new folder</h2>
+    <div class="form-group">
+      <label for="nfdPath">Folder path</label>
+      <input class="form-control mono" id="nfdPath" required placeholder="assets/images">
+      <p class="form-hint">Git cannot store an empty folder, so a <code>.gitkeep</code> file is added inside it. Delete that file when the folder has real content.</p>
+    </div>
+    <p class="flash flash-error" id="nfdErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" id="nfdSubmit">Create folder</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirmDialog" class="dialog">
+  <div class="dialog-body">
+    <h2 class="dialog-title" id="cfTitle">Are you sure?</h2>
+    <p id="cfBody"></p>
+    <p class="text-small color-fg-muted" id="cfDetail"></p>
+    <div class="form-group" id="cfTypeWrap">
+      <label for="cfInput">Type <code id="cfExpect"></code> to confirm</label>
+      <input class="form-control mono" id="cfInput" autocomplete="off" spellcheck="false">
+    </div>
+    <p class="flash flash-error" id="cfErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-danger" type="button" id="cfSubmit" disabled>Delete</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="newBranchDialog" class="dialog">
+  <form method="dialog" id="newBranchForm" class="dialog-body">
+    <h2 class="dialog-title">Create a branch</h2>
+    <div class="form-group">
+      <label for="nbName">Branch name</label>
+      <input class="form-control mono" id="nbName" required placeholder="feature/new-tool">
+      <p class="form-hint" id="nbHint"></p>
+    </div>
+    <p class="flash flash-error" id="nbErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" id="nbSubmit">Create branch</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="editorDialog" class="dialog dialog-full">
+  <div class="editor-shell">
+    <div class="editor-head">
+      <div class="editor-path mono" id="edPath">file</div>
+      <div class="editor-head-actions">
+        <span class="text-small color-fg-muted mono" id="edMeta"></span>
+        <button class="btn btn-sm" id="edCopy" title="Copy the whole file">Copy</button>
+        <button class="btn btn-sm" id="edDownload">Download</button>
+        <button class="btn btn-sm" id="edHistory">History</button>
+        <button class="btn btn-sm" id="edRename">Rename</button>
+        <button class="btn btn-sm" data-close>Close</button>
+      </div>
+    </div>
+    <div class="editor-main">
+      <div class="gutter" id="edGutter" aria-hidden="true"></div>
+      <div class="editor-scroll" id="edScroll">
+        <pre class="highlight" id="edHighlight" aria-hidden="true"><code id="edCode"></code></pre>
+        <textarea id="edText" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="File content"></textarea>
+      </div>
+    </div>
+    <div class="editor-foot">
+      <span class="text-small color-fg-muted" id="edFootLeft"></span>
+      <div class="editor-commit">
+        <input class="form-control input-sm" id="edMsg" placeholder="Commit message">
+        <button class="btn btn-primary btn-sm" id="edSave">Commit changes</button>
+      </div>
+    </div>
+    <p class="flash flash-error" id="edErr" hidden></p>
+  </div>
+</dialog>
+
+<dialog id="previewDialog" class="dialog dialog-wide">
+  <div class="dialog-body">
+    <h2 class="dialog-title mono" id="pvTitle">Preview</h2>
+    <p class="text-small color-fg-muted" id="pvMeta"></p>
+    <div class="preview-body" id="pvBody"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="pvDownload">Download</button>
+      <button class="btn" id="pvEdit" hidden>Edit file</button>
+      <button class="btn" data-close>Close</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="repoSettingsDialog" class="dialog">
+  <form method="dialog" id="repoSettingsForm" class="dialog-body">
+    <h2 class="dialog-title">Repository settings</h2>
+    <div class="form-group">
+      <label for="rsName">Name</label>
+      <input class="form-control mono" id="rsName" required pattern="[A-Za-z0-9._\-]+">
+      <p class="form-hint" id="rsNameHint">Renaming changes the repository URL. GitHub redirects the old one.</p>
+    </div>
+    <div class="form-group">
+      <label for="rsDesc">Description</label>
+      <input class="form-control" id="rsDesc">
+    </div>
+    <fieldset class="form-group">
+      <legend>Visibility</legend>
+      <label class="radio"><input type="radio" name="rsVis" value="public"> <span><strong>Public</strong> — anyone can see it</span></label>
+      <label class="radio"><input type="radio" name="rsVis" value="private"> <span><strong>Private</strong> — only you and people you invite</span></label>
+    </fieldset>
+    <p class="flash flash-warn" id="rsWarn" hidden></p>
+    <p class="flash flash-error" id="rsErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" id="rsSubmit">Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="newIssueDialog" class="dialog">
+  <form method="dialog" id="newIssueForm" class="dialog-body">
+    <h2 class="dialog-title">Open a new issue</h2>
+    <div class="form-group">
+      <label for="niTitle">Title</label>
+      <input class="form-control" id="niTitle" required placeholder="Short summary">
+    </div>
+    <div class="form-group">
+      <label for="niBody">Description <span class="color-fg-muted">(optional)</span></label>
+      <textarea class="form-control" id="niBody" rows="6" placeholder="What happened, what you expected…"></textarea>
+    </div>
+    <p class="flash flash-error" id="niErr" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" id="niSubmit">Create issue</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="historyDialog" class="dialog dialog-wide">
+  <div class="dialog-body">
+    <h2 class="dialog-title">File history</h2>
+    <p class="text-small color-fg-muted mono" id="histPath"></p>
+    <div id="histList" class="commit-list hist-list"></div>
+    <div class="dialog-actions">
+      <a class="btn" id="histGithub" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+      <button class="btn" data-close>Close</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="paletteDialog" class="palette-dialog">
+  <div class="palette">
+    <input class="palette-input" id="paletteInput" type="text" spellcheck="false" autocomplete="off"
+      placeholder="Type a command or a file name…" aria-label="Command palette" role="combobox" aria-controls="paletteList" aria-expanded="true">
+    <div class="palette-list" id="paletteList" role="listbox" aria-label="Commands"></div>
+    <div class="palette-foot text-small color-fg-muted">
+      <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+      <span><kbd>↵</kbd> run</span>
+      <span><kbd>esc</kbd> close</span>
+    </div>
+  </div>
+</dialog>
+
+<div class="drop-overlay" id="dropOverlay" hidden>
+  <div class="drop-card">
+    <svg width="28" height="28" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.75 1.75a.75.75 0 0 0-1.5 0V7h-2.5a.75.75 0 0 0 0 1.5h2.5v5.25a.75.75 0 0 0 1.5 0V8.5h2.5a.75.75 0 0 0 0-1.5h-2.5Z"/></svg>
+    <p class="drop-title">Drop to upload</p>
+    <p class="drop-sub" id="dropSub"></p>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="zip.js?v=370"></script>
+<script src="github.js?v=370"></script>
+<script src="editor.js?v=370"></script>
+<script src="app.js?v=370"></script>
+</body>
+</html>
